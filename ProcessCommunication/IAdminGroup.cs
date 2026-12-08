@@ -59,6 +59,9 @@ namespace SinclairCC.MakeMeAdmin
         bool UserSessionIsInList(int sessionID);
 
         [OperationContract]
-        bool UserIsAuthorized(WindowsIdentity userIdentity, string[] allowedSidsList, string[] deniedSidsList);
+        bool UserIsAuthorizedLocally();
+
+        [OperationContract]
+        bool UserIsAuthorizedRemotely();
     }
 }

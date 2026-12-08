@@ -23,6 +23,8 @@ namespace SinclairCC.MakeMeAdmin
     using Microsoft.Win32;
     using System;
     using System.Collections.Generic;
+    using System.Security.Principal;
+
     /*
     using System.Security.Cryptography;
     */
@@ -440,6 +442,7 @@ namespace SinclairCC.MakeMeAdmin
         }
 
         // TODO: i18n.
+        // TODO: Change this to true for next version.
         public static bool RemoveAdminRightsOnLogout
         {
             get
@@ -816,6 +819,244 @@ namespace SinclairCC.MakeMeAdmin
             // The user does not have the necessary registry rights.
             catch (UnauthorizedAccessException) { }
 
+        }
+
+        public static bool UserIsAuthorizedLocally(WindowsIdentity userIdentity)
+        {
+            return UserIsAuthorized(userIdentity, Settings.LocalAllowedEntities, Settings.LocalDeniedEntities);
+        }
+
+        public static bool UserIsAuthorizedRemotely(WindowsIdentity userIdentity)
+        {
+            return UserIsAuthorized(userIdentity, Settings.RemoteAllowedEntities, Settings.RemoteDeniedEntities);
+        }
+
+        public static bool UserIsAuthorizedForAutomatic(WindowsIdentity userIdentity)
+        {
+            return UserIsAuthorized(userIdentity, Settings.AutomaticAddAllowed, Settings.AutomaticAddDenied);
+        }
+
+        /// <summary>
+        /// Determines whether the given user is authorized to obtain administrator rights.
+        /// </summary>
+        /// <param name="userIdentity">
+        /// An identity object representing the user whose authorization is to be checked.
+        /// </param>
+        /// <param name="allowedSidsList">
+        /// The list of allowed SIDs and principal names against which the user's identity is checked.
+        /// </param>
+        /// <param name="deniedSidsList">
+        /// The list of denied SIDs and principal names against which the user's identity is checked.
+        /// </param>
+        /// <returns>
+        /// Returns true if the user is authorized to obtain administrator rights.
+        /// </returns>
+        private static bool UserIsAuthorized(WindowsIdentity userIdentity, string[] allowedSidsList, string[] deniedSidsList)
+        {
+            /*
+            WindowsIdentity userIdentity = null;
+
+            if (ServiceSecurityContext.Current != null)
+            {
+                userIdentity = ServiceSecurityContext.Current.WindowsIdentity;
+            }
+            */
+
+            if (userIdentity == null)
+            {
+                return false;
+            }
+
+            if (((deniedSidsList != null) && (deniedSidsList.Length > 0)) && AccountListContainsIdentity(deniedSidsList, userIdentity))
+            { // The denied list contains entries. Check the user against that list first.
+                return false;
+            }
+
+            // The user hasn't been denied yet, so now we check for authorization.
+
+            // Check the authorization list.
+            if (allowedSidsList == null)
+            { // The allowed list is null, meaning everyone is allowed administrator rights.
+                return true;
+            }
+            else if (allowedSidsList.Length == 0)
+            { // The allowed list is empty, meaning no one is allowed administrator rights.
+                return false;
+            }
+            else
+            { // The allowed list has entries.
+                if (AccountListContainsIdentity(allowedSidsList, userIdentity))
+                {
+                    return true;
+                }
+
+                // The user was not found in the allowed list, so the user is not authorized.
+                return false;
+            }
+        }
+
+        /// <summary>
+        /// Determines whether the given array of SIDs/Identities contains the given target user identity.
+        /// </summary>
+        /// <param name="accountList">
+        /// An array to be searched for the target identity.
+        /// </param>
+        /// <param name="userIdentity">
+        /// The user identity to check to see if they or one of the groups they belong to are in the list of identities.
+        /// </param>
+        /// <returns>
+        /// Returns true if the given target identity is present in the array of SIDs/Identities.
+        /// If the array is null or empty, false is returned.
+        /// </returns>
+        private static bool AccountListContainsIdentity(string[] accountList, WindowsIdentity userIdentity)
+        {
+            //return AccountListContainsIdentity(accountList, userIdentity.User, userIdentity.Groups);
+            
+            if ((accountList != null) && (accountList.Length > 0))
+            {
+                foreach (string account in accountList)
+                {
+                    SecurityIdentifier sid = GetSIDFromAccountName(account);
+
+#if DEBUG
+                    // ApplicationLog.WriteEvent(string.Format("Checking user against SID {0}.", sid.Value), EventID.DebugMessage, System.Diagnostics.EventLogEntryType.Information);
+#endif
+
+                    // If the user's SID or name is in the list, return true
+                    if (userIdentity.User == sid)
+                    {
+                        
+#if DEBUG
+                        // ApplicationLog.WriteEvent(string.Format("User SID matches {0}.", sid.Value), EventID.DebugMessage, System.Diagnostics.EventLogEntryType.Information);
+#endif
+                        
+                        return true;
+                    }
+
+                    // If any of the user's authorization groups are in the denied list, the user is not authorized.
+                    foreach (IdentityReference groupsid in userIdentity.Groups)
+                    {
+                        // Translate the NT Account (Domain\User) to SID if needed, and check the resulting values.
+                        if (sid == (SecurityIdentifier)groupsid.Translate(typeof(SecurityIdentifier)))
+                        {
+                            
+#if DEBUG
+                            // ApplicationLog.WriteEvent("SIDs match!", EventID.DebugMessage, System.Diagnostics.EventLogEntryType.Information);
+#endif
+                            
+                            return true;
+                        }
+                    }
+                }
+            }
+#if DEBUG
+            // ApplicationLog.WriteEvent("Was not able to find a matching SID.", EventID.DebugMessage, System.Diagnostics.EventLogEntryType.Information);
+#endif
+            return false;
+            
+        }
+
+        /*
+        private static bool AccountListContainsIdentity(string[] accountList, System.Security.Principal.SecurityIdentifier userSID, System.Security.Principal.IdentityReferenceCollection userGroups)
+        {
+            if ((accountList != null) && (accountList.Length > 0))
+            {
+                foreach (string account in accountList)
+                {
+                    SecurityIdentifier sid = GetSIDFromAccountName(account);
+                    
+#if DEBUG
+                    //ApplicationLog.WriteEvent(string.Format("Checking user against SID {0}.", sid.Value), EventID.DebugMessage, System.Diagnostics.EventLogEntryType.Information);
+#endif
+                    
+
+
+                    // If the user's SID or name is in the list, return true
+                    if (userSID == sid)
+                    {
+                        
+#if DEBUG
+                        // ApplicationLog.WriteEvent(string.Format("User SID matches {0}.", sid.Value), EventID.DebugMessage, System.Diagnostics.EventLogEntryType.Information);
+#endif
+                        
+                        return true;
+                    }
+
+                    // If any of the user's authorization groups are in the denied list, the user is not authorized.
+                    foreach (IdentityReference groupsid in userGroups)
+                    {
+                        // Translate the NT Account (Domain\User) to SID if needed, and check the resulting values.
+                        if (sid == (SecurityIdentifier)groupsid.Translate(typeof(SecurityIdentifier)))
+                        {
+                            
+#if DEBUG
+                            //ApplicationLog.WriteEvent("SIDs match!", EventID.DebugMessage, System.Diagnostics.EventLogEntryType.Information);
+#endif
+                            
+                            return true;
+                        }
+                    }
+                }
+            }
+#if DEBUG
+            // ApplicationLog.WriteEvent("Was not able to find a matching SID.", EventID.DebugMessage, System.Diagnostics.EventLogEntryType.Information);
+#endif
+            return false;
+        }
+        */
+
+        /// <summary>
+        /// Gets the security identifier (SID) corresponding to a given sid string or account name.
+        /// </summary>
+        /// <param name="accountName">
+        /// The SID string or account name that the SID should be retrieved for.
+        /// Environment Variables will be expanded out. The following formats are accepted:
+        ///  * S-1-5-32-545 (local, domain or well-known SID)
+        ///  * DOMAIN\xxxxx (domain user or group)
+        ///  * .\\xxxx or %COMPUTERNAME%\\xxxx (local user or group - also accepts explicitly using the computer name)
+        ///  * NT AUTHORITY\INTERACTIVE, BUILTIN\Users, etc (well-known names)
+        ///  * xxxxx (search for local, domain or well-known user or group)
+        /// </param>
+        /// <returns>
+        /// Returns a security identifier (SID) corresponding to a given sid string or account name.
+        /// If the account name doesn't exist, null is returned.
+        /// </returns>
+        internal static SecurityIdentifier GetSIDFromAccountName(string accountName)
+        {
+            try
+            {
+                /*string sidPattern = @"^S-\d-\d+-(\d+-){1,14}\d+$";*/ // Does not match SIDs such as S-1-5-113
+                string sidPattern = @"^S-\d-\d+(-\d+){1,15}$";
+                bool isSid = System.Text.RegularExpressions.Regex.IsMatch(accountName, sidPattern);
+
+                if (isSid)
+                {
+                    return new SecurityIdentifier(accountName);
+                }
+                else
+                {
+                    string resolvedAccountName = Environment.ExpandEnvironmentVariables(accountName.Replace(".\\", "%COMPUTERNAME%\\"));
+                    NTAccount account = new NTAccount(resolvedAccountName);
+                    SecurityIdentifier sid = (SecurityIdentifier)account?.Translate(typeof(SecurityIdentifier));
+                    return sid;
+                }
+            }
+            catch (IdentityNotMappedException)
+            { // Some or all identity references could not be translated.
+                return null;
+            }
+            catch (System.ArgumentNullException)
+            { // The target translation type is null.
+                return null;
+            }
+            catch (System.ArgumentException)
+            { // The target translation type is not an IdentityReference type.
+                return null;
+            }
+            catch (System.SystemException)
+            { // A Win32 error code was returned.
+                return null;
+            }
         }
 
         /// <summary>

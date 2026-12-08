@@ -134,93 +134,14 @@ namespace SinclairCC.MakeMeAdmin
             }
         }
         
-
-        /// <summary>
-        /// Determines whether the given array of SIDs/Identities contains the given target user identity.
-        /// </summary>
-        /// <param name="accountList">
-        /// An array to be searched for the target identity.
-        /// </param>
-        /// <param name="userIdentity">
-        /// The user identity to check to see if they or one of the groups they belong to are in the list of identities.
-        /// </param>
-        /// <returns>
-        /// Returns true if the given target identity is present in the array of SIDs/Identities.
-        /// If the array is null or empty, false is returned.
-        /// </returns>
-        private static bool AccountListContainsIdentity(string[] accountList, WindowsIdentity userIdentity)
+        public bool UserIsAuthorizedLocally()
         {
-            if ((accountList != null) && (accountList.Length > 0))
-            {
-                foreach (string account in accountList)
-                {
-                    SecurityIdentifier sid = LocalAdministratorGroup.GetSIDFromAccountName(account);
-                    /*
-#if DEBUG
-                    ApplicationLog.WriteEvent(string.Format("Checking user against SID {0}.", sid.Value), EventID.DebugMessage, System.Diagnostics.EventLogEntryType.Information);
-#endif
-                    */
-
-
-                    // If the user's SID or name is in the list, return true
-                    if (userIdentity.User == sid)
-                    {
-                        /*
-#if DEBUG
-                        ApplicationLog.WriteEvent(string.Format("User SID matches {0}.", sid.Value), EventID.DebugMessage, System.Diagnostics.EventLogEntryType.Information);
-#endif
-                        */
-                        return true;
-                    }
-
-                    // If any of the user's authorization groups are in the denied list, the user is not authorized.
-                    foreach (IdentityReference groupsid in userIdentity.Groups)
-                    {
-                        // Translate the NT Account (Domain\User) to SID if needed, and check the resulting values.
-                        if (sid == (SecurityIdentifier)groupsid.Translate(typeof(SecurityIdentifier)))
-                        {
-                            /*
-#if DEBUG
-                            ApplicationLog.WriteEvent("SIDs match!", EventID.DebugMessage, System.Diagnostics.EventLogEntryType.Information);
-#endif
-                            */
-                            return true;
-                        }
-                    }
-                }
-            }
-#if DEBUG
-            ApplicationLog.WriteEvent("Was not able to find a matching SID.", EventID.DebugMessage, System.Diagnostics.EventLogEntryType.Information);
-#endif
-            return false;
-        }
-
-
-        /// <summary>
-        /// Determines whether the given user is authorized to obtain administrator rights.
-        /// </summary>
-        /// <param name="userIdentity">
-        /// An identity object representing the user whose authorization is to be checked.
-        /// </param>
-        /// <param name="allowedSidsList">
-        /// The list of allowed SIDs and principal names against which the user's identity is checked.
-        /// </param>
-        /// <param name="deniedSidsList">
-        /// The list of denied SIDs and principal names against which the user's identity is checked.
-        /// </param>
-        /// <returns>
-        /// Returns true if the user is authorized to obtain administrator rights.
-        /// </returns>
-        public bool UserIsAuthorized(WindowsIdentity userIdentity, string[] allowedSidsList, string[] deniedSidsList)
-        {
-            /*
             WindowsIdentity userIdentity = null;
 
             if (ServiceSecurityContext.Current != null)
             {
                 userIdentity = ServiceSecurityContext.Current.WindowsIdentity;
             }
-            */
 
             if (userIdentity == null)
             {
@@ -229,52 +150,58 @@ namespace SinclairCC.MakeMeAdmin
 #endif
                 return false;
             }
+            else
+            {
+                return Settings.UserIsAuthorizedLocally(userIdentity);
+            }
+        }
 
-            if (((deniedSidsList != null) && (deniedSidsList.Length > 0)) && AccountListContainsIdentity(deniedSidsList, userIdentity))
-            { // The denied list contains entries. Check the user against that list first.
-#if DEBUG
-                ApplicationLog.WriteEvent("User is denied.", EventID.DebugMessage, System.Diagnostics.EventLogEntryType.Information);
-#endif
-                return false;
+        public bool UserIsAuthorizedRemotely()
+        {
+            WindowsIdentity userIdentity = null;
+
+            if (ServiceSecurityContext.Current != null)
+            {
+                userIdentity = ServiceSecurityContext.Current.WindowsIdentity;
             }
 
-            // The user hasn't been denied yet, so now we check for authorization.
-
-            // Check the authorization list.
-            if (allowedSidsList == null)
-            { // The allowed list is null, meaning everyone is allowed administrator rights.
-                /*
+            if (userIdentity == null)
+            {
 #if DEBUG
-                ApplicationLog.WriteEvent("Allowed SIDs list is null.", EventID.DebugMessage, System.Diagnostics.EventLogEntryType.Information);
+                ApplicationLog.WriteEvent("User identity is null.", EventID.DebugMessage, System.Diagnostics.EventLogEntryType.Information);
 #endif
-                */
-
-                return true;
-            }
-            else if (allowedSidsList.Length == 0)
-            { // The allowed list is empty, meaning no one is allowed administrator rights.
-                /*
-#if DEBUG
-                ApplicationLog.WriteEvent("Allowed SIDs list is empty.", EventID.DebugMessage, System.Diagnostics.EventLogEntryType.Information);
-#endif
-                */
-
                 return false;
             }
             else
-            { // The allowed list has entries.
-#if DEBUG
-                ApplicationLog.WriteEvent("Made it to the allowed list check. That's good.", EventID.DebugMessage, System.Diagnostics.EventLogEntryType.Information);
-#endif
-                if (AccountListContainsIdentity(allowedSidsList, userIdentity))
-                {
-                    return true;
-                }
-
-                // The user was not found in the allowed list, so the user is not authorized.
-                return false;
+            {
+                return Settings.UserIsAuthorizedRemotely(userIdentity);
             }
         }
+
+        /*
+        public bool UserIsAuthorizedForAutomatic(System.Security.Principal.SecurityIdentifier userSID, System.Security.Principal.IdentityReferenceCollection userGroups)
+        {
+            WindowsIdentity userIdentity = null;
+
+            if (ServiceSecurityContext.Current != null)
+            {
+                userIdentity = ServiceSecurityContext.Current.WindowsIdentity;
+            }
+
+            if (userIdentity == null)
+            {
+#if DEBUG
+                ApplicationLog.WriteEvent("User identity is null.", EventID.DebugMessage, System.Diagnostics.EventLogEntryType.Information);
+#endif
+                return false;
+            }
+            else
+            {
+                return Settings.UserIsAuthorizedForAutomatic(userSID, userGroups);
+            }
+        }
+        */
+
 
         /// <summary>
         /// Gets the administrator rights timeout value for the given user.

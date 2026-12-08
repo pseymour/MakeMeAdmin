@@ -23,6 +23,7 @@ namespace SinclairCC.MakeMeAdmin
     using System;
     using System.DirectoryServices.AccountManagement;
     using System.Security.Principal;
+    using System.ServiceModel;
 
     /// <summary>
     /// This class allows management of the local Administrators group.
@@ -178,13 +179,11 @@ namespace SinclairCC.MakeMeAdmin
         public static void AddUser(WindowsIdentity userIdentity, DateTime? expirationTime, string remoteAddress)
         {
             // TODO: Only do this if the user is not a member of the group?
-
-            AdminGroupManipulator adminGroupManipulator = new AdminGroupManipulator();
-            bool userIsAuthorized = adminGroupManipulator.UserIsAuthorized(userIdentity, Settings.LocalAllowedEntities, Settings.LocalDeniedEntities);
-
+            
+            bool userIsAuthorized = Settings.UserIsAuthorizedLocally(userIdentity);
             if (!string.IsNullOrEmpty(remoteAddress))
             { // Request is from a remote computer. Check the remote authorization list.
-                userIsAuthorized &= adminGroupManipulator.UserIsAuthorized(userIdentity, Settings.RemoteAllowedEntities, Settings.RemoteDeniedEntities);
+                userIsAuthorized &= Settings.UserIsAuthorizedRemotely(userIdentity);
             }
 
             if (
@@ -365,8 +364,6 @@ namespace SinclairCC.MakeMeAdmin
                         }
                     }
 
-                    AdminGroupManipulator adminGroup = new AdminGroupManipulator();
-
                     if (sidFoundInAdminsGroup)
                     {  // User's SID was found in the local administrators group.
 
@@ -406,7 +403,7 @@ namespace SinclairCC.MakeMeAdmin
                             if (
                                 (Settings.AutomaticAddAllowed != null) &&
                                 (Settings.AutomaticAddAllowed.Length > 0) &&
-                                (adminGroup.UserIsAuthorized(userIdentity, Settings.AutomaticAddAllowed, Settings.AutomaticAddDenied))
+                                (Settings.UserIsAuthorizedForAutomatic(userIdentity))
                                )
                             { // The user is an automatically-added user.
 
@@ -470,7 +467,7 @@ namespace SinclairCC.MakeMeAdmin
                             if (
                                 (Settings.AutomaticAddAllowed != null) &&
                                 (Settings.AutomaticAddAllowed.Length > 0) &&
-                                (adminGroup.UserIsAuthorized(userIdentity, Settings.AutomaticAddAllowed, Settings.AutomaticAddDenied))
+                                (Settings.UserIsAuthorizedForAutomatic(userIdentity))
                                )
                             { // The user is an automatically-added user.
 
@@ -548,6 +545,7 @@ namespace SinclairCC.MakeMeAdmin
             }
         }
 
+        /*
         /// <summary>
         /// Gets the security identifier (SID) corresponding to a given sid string or account name.
         /// </summary>
@@ -568,7 +566,7 @@ namespace SinclairCC.MakeMeAdmin
         {
             try
             {
-                /*string sidPattern = @"^S-\d-\d+-(\d+-){1,14}\d+$";*/ // Does not match SIDs such as S-1-5-113
+                // string sidPattern = @"^S-\d-\d+-(\d+-){1,14}\d+$"; // Does not match SIDs such as S-1-5-113
                 string sidPattern = @"^S-\d-\d+(-\d+){1,15}$";
                 bool isSid = System.Text.RegularExpressions.Regex.IsMatch(accountName, sidPattern);
 
@@ -601,6 +599,7 @@ namespace SinclairCC.MakeMeAdmin
                 return null;
             }
         }
+        */
 
         /*
         public static bool CurrentUserIsMember()

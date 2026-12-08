@@ -690,21 +690,20 @@ namespace SinclairCC.MakeMeAdmin
 
                     WindowsIdentity userIdentity = LsaLogonSessions.LogonSessions.GetWindowsIdentityForSessionId(changeDescription.SessionId);
 
-                    /*
 #if DEBUG
-                    ApplicationLog.WriteEvent(string.Format("Session Logon : {0}", userIdentity.Name), EventID.DebugMessage, System.Diagnostics.EventLogEntryType.Information);
+                    // ApplicationLog.WriteEvent(string.Format("Session Logon : {0}", userIdentity.Name), EventID.DebugMessage, System.Diagnostics.EventLogEntryType.Information);
 #endif
-                    */
 
                     if (null != userIdentity)
                     {
-                        AdminGroupManipulator adminGroupManipulator = new AdminGroupManipulator();
-                        bool userIsAuthorizedForAutoAdd = adminGroupManipulator.UserIsAuthorized(userIdentity, Settings.AutomaticAddAllowed, Settings.AutomaticAddDenied);
+                        //AdminGroupManipulator adminGroupManipulator = new AdminGroupManipulator();
+                        //bool userIsAuthorizedForAutoAdd = adminGroupManipulator.UserIsAuthorizedForAutomatic();
+                        
                         /*
                         NetNamedPipeBinding binding = new NetNamedPipeBinding(NetNamedPipeSecurityMode.Transport);
                         ChannelFactory<IAdminGroup> namedPipeFactory = new ChannelFactory<IAdminGroup>(binding, Settings.NamedPipeServiceBaseAddress);
                         IAdminGroup channel = namedPipeFactory.CreateChannel();
-                        bool userIsAuthorizedForAutoAdd = channel.UserIsAuthorized(Settings.AutomaticAddAllowed, Settings.AutomaticAddDenied);
+                        bool userIsAuthorizedForAutoAdd = channel.UserIsAuthorizedForAutomatic(userIdentity.User, userIdentity.Groups);
                         namedPipeFactory.Close();
                         */
 
@@ -712,7 +711,7 @@ namespace SinclairCC.MakeMeAdmin
                         if (
                             (Settings.AutomaticAddAllowed != null) &&
                             (Settings.AutomaticAddAllowed.Length > 0) &&
-                            (userIsAuthorizedForAutoAdd)
+                            (Settings.UserIsAuthorizedForAutomatic(userIdentity))
                            )
                         {
                             LocalAdministratorGroup.AddUser(userIdentity, null, null);
