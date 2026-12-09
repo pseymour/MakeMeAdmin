@@ -2,7 +2,7 @@
   <Import Project="Sdk.props" Sdk="WixToolset.Sdk" Version="6.0.2" />
   <PropertyGroup>
     <ProductVersion>3.9</ProductVersion>
-    <OutputName>Make Me Admin 2.4.1 $(Platform)</OutputName>
+    <OutputName>Make Me Admin 2.5.0 $(Platform)</OutputName>
     <IncludeSearchPaths></IncludeSearchPaths>
   </PropertyGroup>
   <PropertyGroup Condition=" '$(Configuration)|$(Platform)' == 'Release|x64' ">
@@ -120,12 +120,12 @@
       <Output TaskParameter="Value" PropertyName="ShortVersionNumber" />
     </CreateProperty>
     <!-- In debug configuration, name the .msi file after the solution platform, shortened version
-         number, platform and configuration, e.g., MakeMeAdmin-2.4.1-x64 Debug.msi. -->
+         number, platform and configuration, e.g., MakeMeAdmin-2.5.0-x64 Debug.msi. -->
     <CreateProperty Condition=" '$(Configuration)' == 'Debug' " Value="$(SolutionName)-$(ShortVersionNumber)-$(Platform) $(Configuration)">
       <Output TaskParameter="Value" PropertyName="TargetName" />
     </CreateProperty>
     <!-- In non-debug (release) configuration, name the .msi file after the solution platform,
-         shortened version number and platform, e.g., MakeMeAdmin-2.4.1-x64.msi. -->
+         shortened version number and platform, e.g., MakeMeAdmin-2.5.0-x64.msi. -->
     <CreateProperty Condition=" '$(Configuration)' != 'Debug' " Value="$(SolutionName)-$(ShortVersionNumber)-$(Platform)">
       <Output TaskParameter="Value" PropertyName="TargetName" />
     </CreateProperty>

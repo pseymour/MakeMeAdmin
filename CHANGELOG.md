@@ -8,6 +8,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 https://github.com/pseymour/MakeMeAdmin/commits/master
 
 
+## [2.5.0] - 2026-12-08
+
+### Changed
+
+- Migrated WiX Toolset from version 3 to version 6 and simplified the setup project.
+- Changed the default value of the RemoveAdminRightsOnLogout setting to true, meaning, by default, administrator rights will be removed when the user logs off. This is the more secure configuration for this setting.
+
+### Removed
+
+- Removed support for 32-bit platforms.
+
+### Security
+
+- Stopped passing WindowsIdentity objects among the various components, eliminating a potential deserialization problem that could lead to escalation of privilege.
+
+
+
 ## [2.4.1] - 2025-11-13
 
 ### Added
